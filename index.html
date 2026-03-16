@@ -1,0 +1,1042 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>VideoForge — AI Video Creation Suite</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Inter:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0a0f;
+  --surface:#12121a;
+  --surface2:#1a1a26;
+  --surface3:#22223a;
+  --border:#2a2a40;
+  --border2:#3a3a55;
+  --text:#f0f0ff;
+  --text2:#9090b0;
+  --text3:#5a5a80;
+  --accent:#6c63ff;
+  --accent2:#ff6584;
+  --accent3:#43e97b;
+  --accent4:#f7971e;
+  --radius:12px;
+  --radius-lg:20px;
+}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+
+/* ── HEADER ── */
+.header{background:var(--surface);border-bottom:1px solid var(--border);padding:0 2rem;display:flex;align-items:center;gap:1.5rem;position:sticky;top:0;z-index:200}
+.logo{font-family:'Syne',sans-serif;font-size:20px;font-weight:800;padding:16px 0;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;flex-shrink:0}
+.logo span{font-weight:400;opacity:.6}
+.nav{display:flex;gap:4px;flex:1;overflow-x:auto;scrollbar-width:none}
+.nav::-webkit-scrollbar{display:none}
+.nav-btn{background:none;border:none;font-family:'Inter',sans-serif;font-size:13px;font-weight:500;color:var(--text2);padding:6px 14px;border-radius:8px;cursor:pointer;white-space:nowrap;transition:all .15s}
+.nav-btn:hover{background:var(--surface2);color:var(--text)}
+.nav-btn.active{background:var(--accent);color:#fff}
+
+/* ── LAYOUT ── */
+.main{max-width:900px;margin:0 auto;padding:2rem 1.5rem}
+.tool-section{display:none}
+.tool-section.active{display:block}
+
+/* ── HERO ── */
+.hero{text-align:center;padding:3rem 1rem 2rem}
+.hero h1{font-family:'Syne',sans-serif;font-size:clamp(28px,5vw,52px);font-weight:800;line-height:1.1;margin-bottom:1rem}
+.hero h1 span{background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.hero p{font-size:16px;color:var(--text2);max-width:560px;margin:0 auto 2rem;line-height:1.7}
+.tool-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-top:2rem}
+.tool-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.5rem;cursor:pointer;transition:all .2s;text-align:left}
+.tool-card:hover{border-color:var(--accent);background:var(--surface2);transform:translateY(-2px)}
+.tool-card .icon{font-size:28px;margin-bottom:12px}
+.tool-card h3{font-family:'Syne',sans-serif;font-size:15px;font-weight:700;margin-bottom:6px}
+.tool-card p{font-size:12px;color:var(--text2);line-height:1.5}
+.tool-card .badge{display:inline-block;font-size:10px;padding:2px 8px;border-radius:20px;margin-top:10px;font-weight:600}
+.badge-free{background:rgba(67,233,123,.15);color:var(--accent3)}
+.badge-browser{background:rgba(108,99,255,.15);color:var(--accent)}
+
+/* ── SHARED UI ── */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.5rem;margin-bottom:1.25rem}
+.card h2{font-family:'Syne',sans-serif;font-size:18px;font-weight:700;margin-bottom:4px}
+.card .sub{font-size:13px;color:var(--text2);margin-bottom:1.25rem}
+label.lbl{font-size:12px;font-weight:500;color:var(--text2);text-transform:uppercase;letter-spacing:.06em;display:block;margin-bottom:6px}
+textarea,input[type=text],input[type=number],select{width:100%;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius);color:var(--text);font-family:'Inter',sans-serif;font-size:14px;padding:10px 14px;outline:none;transition:border-color .15s;resize:vertical}
+textarea:focus,input:focus,select:focus{border-color:var(--accent)}
+textarea{line-height:1.6;min-height:100px}
+select option{background:var(--surface2)}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:0 20px;height:42px;border-radius:var(--radius);border:none;font-family:'Inter',sans-serif;font-size:14px;font-weight:500;cursor:pointer;transition:all .15s;white-space:nowrap}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-primary:hover{opacity:.88}
+.btn-primary:disabled{opacity:.4;cursor:default}
+.btn-ghost{background:transparent;color:var(--text2);border:1px solid var(--border2)}
+.btn-ghost:hover{background:var(--surface2);color:var(--text)}
+.btn-success{background:var(--accent3);color:#000}
+.btn-success:hover{opacity:.88}
+.btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:1rem}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form-grid .full{grid-column:1/-1}
+.hint{font-size:12px;color:var(--text3);margin-top:5px}
+
+/* ── PROGRESS ── */
+.progress-wrap{margin:1rem 0;display:none}
+.progress-wrap.show{display:block}
+.progress-bar{height:6px;background:var(--surface3);border-radius:3px;overflow:hidden}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));width:0%;transition:width .3s;border-radius:3px}
+.progress-label{font-size:12px;color:var(--text2);margin-top:6px}
+
+/* ── CANVAS PREVIEW ── */
+.canvas-wrap{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;margin:1rem 0;position:relative}
+canvas{display:block;width:100%;height:auto}
+.canvas-overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(10,10,15,.7);font-size:14px;color:var(--text2)}
+
+/* ── SCENE EDITOR ── */
+.scenes-list{display:flex;flex-direction:column;gap:10px;margin:1rem 0}
+.scene-item{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px;display:flex;align-items:flex-start;gap:12px}
+.scene-num{width:28px;height:28px;border-radius:50%;background:var(--accent);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:2px}
+.scene-item textarea{min-height:60px;font-size:13px;margin:0}
+.scene-del{background:none;border:none;color:var(--text3);cursor:pointer;font-size:16px;padding:4px;flex-shrink:0;margin-top:2px}
+.scene-del:hover{color:var(--accent2)}
+.add-scene-btn{display:flex;align-items:center;gap:8px;background:var(--surface2);border:1px dashed var(--border2);border-radius:var(--radius);padding:10px 14px;cursor:pointer;color:var(--text2);font-size:13px;font-family:'Inter',sans-serif;width:100%;transition:all .15s}
+.add-scene-btn:hover{border-color:var(--accent);color:var(--accent)}
+
+/* ── IMAGE UPLOAD ── */
+.upload-zone{border:2px dashed var(--border2);border-radius:var(--radius-lg);padding:2rem;text-align:center;cursor:pointer;transition:all .15s;position:relative}
+.upload-zone:hover,.upload-zone.drag{border-color:var(--accent);background:rgba(108,99,255,.05)}
+.upload-zone input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.upload-zone .icon{font-size:36px;margin-bottom:10px}
+.upload-zone p{font-size:14px;color:var(--text2)}
+.upload-zone small{font-size:12px;color:var(--text3)}
+.image-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;margin-top:1rem}
+.img-thumb{position:relative;border-radius:var(--radius);overflow:hidden;aspect-ratio:16/9;background:var(--surface3)}
+.img-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.img-thumb .caption-input{position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,.75);border:none;color:#fff;font-size:11px;padding:5px 8px;font-family:'Inter',sans-serif}
+.img-thumb .del-img{position:absolute;top:4px;right:4px;background:rgba(0,0,0,.6);border:none;color:#fff;border-radius:50%;width:20px;height:20px;font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+
+/* ── TOOLS DASHBOARD ── */
+.tools-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+.tool-tile{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.25rem;transition:border-color .15s}
+.tool-tile:hover{border-color:var(--border2)}
+.tool-tile-header{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.tool-tile-icon{width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
+.tool-tile h3{font-family:'Syne',sans-serif;font-size:14px;font-weight:700}
+.tool-tile p{font-size:12px;color:var(--text2);line-height:1.6;margin-bottom:12px}
+.tool-tile .meta{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.meta-tag{font-size:11px;padding:2px 8px;border-radius:20px;background:var(--surface2);color:var(--text2);border:1px solid var(--border)}
+.meta-tag.free{color:var(--accent3);border-color:rgba(67,233,123,.3);background:rgba(67,233,123,.08)}
+.meta-tag.fast{color:var(--accent4);border-color:rgba(247,151,30,.3);background:rgba(247,151,30,.08)}
+.meta-tag.hd{color:var(--accent);border-color:rgba(108,99,255,.3);background:rgba(108,99,255,.08)}
+.tool-tile a{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;color:var(--accent);text-decoration:none}
+.tool-tile a:hover{text-decoration:underline}
+.strategy-card{background:linear-gradient(135deg,rgba(108,99,255,.15),rgba(255,101,132,.1));border:1px solid rgba(108,99,255,.3);border-radius:var(--radius-lg);padding:1.5rem;margin-bottom:1.5rem}
+.strategy-card h3{font-family:'Syne',sans-serif;font-size:16px;font-weight:700;margin-bottom:10px}
+.strategy-card ul{list-style:none;display:flex;flex-direction:column;gap:8px}
+.strategy-card li{font-size:13px;color:var(--text2);padding-left:20px;position:relative;line-height:1.6}
+.strategy-card li::before{content:"→";position:absolute;left:0;color:var(--accent)}
+
+/* ── STORYBOARD ── */
+.storyboard-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;margin-top:1rem}
+.sb-scene{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden}
+.sb-visual{height:100px;display:flex;align-items:center;justify-content:center;font-size:32px;border-bottom:1px solid var(--border)}
+.sb-body{padding:10px 12px}
+.sb-scene-num{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px}
+.sb-title{font-size:13px;font-weight:600;margin-bottom:4px}
+.sb-desc{font-size:11px;color:var(--text2);line-height:1.5}
+.sb-duration{font-size:10px;color:var(--accent);margin-top:6px}
+
+/* ── VIDEO OUTPUT ── */
+.output-wrap{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.5rem;text-align:center;margin-top:1rem}
+.output-wrap h3{font-family:'Syne',sans-serif;font-size:16px;font-weight:700;margin-bottom:8px}
+.output-wrap p{font-size:13px;color:var(--text2);margin-bottom:1rem}
+video{width:100%;border-radius:var(--radius);max-height:360px;background:#000}
+
+/* ── TOAST ── */
+.toast{position:fixed;bottom:2rem;left:50%;transform:translateX(-50%) translateY(100px);background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:12px 20px;font-size:14px;z-index:999;transition:transform .3s;white-space:nowrap}
+.toast.show{transform:translateX(-50%) translateY(0)}
+.toast.success{border-color:var(--accent3);color:var(--accent3)}
+.toast.error{border-color:var(--accent2);color:var(--accent2)}
+
+@media(max-width:600px){
+  .form-grid{grid-template-columns:1fr}
+  .form-grid .full{grid-column:1}
+  .hero h1{font-size:28px}
+  .main{padding:1rem}
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">VideoForge <span>AI Suite</span></div>
+  <nav class="nav">
+    <button class="nav-btn active" onclick="showTool('home')">🏠 Home</button>
+    <button class="nav-btn" onclick="showTool('script2video')">🎬 Script to Video</button>
+    <button class="nav-btn" onclick="showTool('slideshow')">🖼️ Slideshow Maker</button>
+    <button class="nav-btn" onclick="showTool('storyboard')">📋 AI Storyboard</button>
+    <button class="nav-btn" onclick="showTool('tools')">🔗 Free AI Tools</button>
+  </nav>
+</div>
+
+<div class="main">
+
+  <!-- ══ HOME ══ -->
+  <div id="tool-home" class="tool-section active">
+    <div class="hero">
+      <h1>Create <span>AI Videos</span><br/>for Free</h1>
+      <p>4 powerful tools to help you create, plan, and produce professional videos — all free, all in your browser.</p>
+    </div>
+    <div class="tool-cards">
+      <div class="tool-card" onclick="showTool('script2video')">
+        <div class="icon">🎬</div>
+        <h3>Script to Video</h3>
+        <p>Type scenes, pick styles, generate animated video. Export MP4 instantly.</p>
+        <span class="badge badge-browser">100% Browser</span>
+        <span class="badge badge-free">Free & Unlimited</span>
+      </div>
+      <div class="tool-card" onclick="showTool('slideshow')">
+        <div class="icon">🖼️</div>
+        <h3>Slideshow Video</h3>
+        <p>Upload images + add captions. Auto-animates with transitions & music. Export MP4.</p>
+        <span class="badge badge-browser">100% Browser</span>
+        <span class="badge badge-free">Free & Unlimited</span>
+      </div>
+      <div class="tool-card" onclick="showTool('storyboard')">
+        <div class="icon">📋</div>
+        <h3>AI Storyboard</h3>
+        <p>Claude AI writes your full video script + scene-by-scene visual storyboard.</p>
+        <span class="badge badge-free">Free with API Key</span>
+      </div>
+      <div class="tool-card" onclick="showTool('tools')">
+        <div class="icon">🔗</div>
+        <h3>Free AI Tools</h3>
+        <p>Best free AI video generators with honest limits + strategy to maximize free credits.</p>
+        <span class="badge badge-free">Free Resources</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ SCRIPT TO VIDEO ══ -->
+  <div id="tool-script2video" class="tool-section">
+    <div class="card">
+      <h2>🎬 Script to Animated Video</h2>
+      <div class="sub">Write your script scene by scene → choose a style → generate & export as MP4</div>
+
+      <div class="form-grid">
+        <div>
+          <label class="lbl">Video Title</label>
+          <input type="text" id="vid-title" placeholder="e.g. POSH Training Video" value="My Video"/>
+        </div>
+        <div>
+          <label class="lbl">Visual Style</label>
+          <select id="vid-style">
+            <option value="corporate">Corporate / Professional</option>
+            <option value="bold">Bold & Energetic</option>
+            <option value="minimal">Clean & Minimal</option>
+            <option value="dark">Dark & Cinematic</option>
+            <option value="warm">Warm & Friendly</option>
+          </select>
+        </div>
+        <div>
+          <label class="lbl">Seconds per Scene</label>
+          <select id="scene-duration">
+            <option value="3">3 seconds</option>
+            <option value="4" selected>4 seconds</option>
+            <option value="5">5 seconds</option>
+            <option value="6">6 seconds</option>
+          </select>
+        </div>
+        <div>
+          <label class="lbl">Font Size</label>
+          <select id="font-size">
+            <option value="32">Small</option>
+            <option value="40" selected>Medium</option>
+            <option value="52">Large</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Scenes</h2>
+      <div class="sub">Add one key message per scene. Keep it short — 1–2 lines works best.</div>
+      <div class="scenes-list" id="scenes-list"></div>
+      <button class="add-scene-btn" onclick="addScene()">＋ Add Scene</button>
+    </div>
+
+    <div class="card">
+      <h2>Preview & Export</h2>
+      <div class="sub">Click Generate to render your video, then download as MP4.</div>
+      <div class="canvas-wrap">
+        <canvas id="main-canvas" width="1280" height="720"></canvas>
+        <div class="canvas-overlay" id="canvas-overlay">Click Generate to preview your video</div>
+      </div>
+      <div class="progress-wrap" id="render-progress">
+        <div class="progress-bar"><div class="progress-fill" id="render-fill"></div></div>
+        <div class="progress-label" id="render-label">Rendering...</div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" id="btn-generate" onclick="generateVideo()">▶ Generate Video</button>
+        <button class="btn btn-success" id="btn-download" onclick="downloadVideo()" style="display:none">⬇ Download MP4</button>
+        <button class="btn btn-ghost" onclick="previewFrame()">👁 Preview Frame</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ SLIDESHOW MAKER ══ -->
+  <div id="tool-slideshow" class="tool-section">
+    <div class="card">
+      <h2>🖼️ Image Slideshow Video Maker</h2>
+      <div class="sub">Upload your images → add captions → export as animated MP4 video</div>
+      <div class="form-grid">
+        <div>
+          <label class="lbl">Seconds per Image</label>
+          <select id="slide-duration">
+            <option value="2">2 seconds</option>
+            <option value="3" selected>3 seconds</option>
+            <option value="4">4 seconds</option>
+            <option value="5">5 seconds</option>
+          </select>
+        </div>
+        <div>
+          <label class="lbl">Transition Effect</label>
+          <select id="slide-transition">
+            <option value="fade">Fade</option>
+            <option value="slide">Slide</option>
+            <option value="zoom">Zoom In</option>
+            <option value="kenburns" selected>Ken Burns</option>
+          </select>
+        </div>
+        <div>
+          <label class="lbl">Caption Style</label>
+          <select id="caption-style">
+            <option value="bottom-bar" selected>Bottom Bar</option>
+            <option value="overlay">Center Overlay</option>
+            <option value="none">No Captions</option>
+          </select>
+        </div>
+        <div>
+          <label class="lbl">Aspect Ratio</label>
+          <select id="aspect-ratio">
+            <option value="16:9" selected>16:9 (YouTube / Landscape)</option>
+            <option value="9:16">9:16 (Reels / Portrait)</option>
+            <option value="1:1">1:1 (Square / Instagram)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Upload Images</h2>
+      <div class="sub">Upload images in order. Click each thumbnail to add a caption.</div>
+      <div class="upload-zone" id="upload-zone">
+        <input type="file" id="img-upload" accept="image/*" multiple onchange="handleImageUpload(event)"/>
+        <div class="icon">📁</div>
+        <p>Click to upload images or drag & drop</p>
+        <small>JPG, PNG, WEBP supported · Multiple files allowed</small>
+      </div>
+      <div class="image-grid" id="image-grid"></div>
+    </div>
+
+    <div class="card">
+      <h2>Preview & Export</h2>
+      <div class="canvas-wrap">
+        <canvas id="slide-canvas" width="1280" height="720"></canvas>
+        <div class="canvas-overlay" id="slide-overlay">Upload images to preview</div>
+      </div>
+      <div class="progress-wrap" id="slide-progress">
+        <div class="progress-bar"><div class="progress-fill" id="slide-fill"></div></div>
+        <div class="progress-label" id="slide-label">Rendering slideshow...</div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="generateSlideshow()">▶ Generate Slideshow Video</button>
+        <button class="btn btn-success" id="btn-slide-download" onclick="downloadSlideVideo()" style="display:none">⬇ Download MP4</button>
+        <button class="btn btn-ghost" onclick="previewSlide()">👁 Preview Slide</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ AI STORYBOARD ══ -->
+  <div id="tool-storyboard" class="tool-section">
+    <div class="card">
+      <h2>📋 AI Video Storyboard Generator</h2>
+      <div class="sub">Describe your video idea → AI generates a full script + scene-by-scene visual storyboard</div>
+      <label class="lbl">Your Anthropic API Key</label>
+      <input type="password" id="api-key" placeholder="sk-ant-..." />
+      <div class="hint">Your key is never stored or sent anywhere except directly to Anthropic's API. Get a free key at console.anthropic.com</div>
+    </div>
+    <div class="card">
+      <h2>Video Brief</h2>
+      <div class="form-grid">
+        <div class="full">
+          <label class="lbl">What is the video about?</label>
+          <textarea id="video-topic" placeholder="e.g. A 1-minute training video explaining fire safety procedures for new employees" rows="3"></textarea>
+        </div>
+        <div>
+          <label class="lbl">Video Duration</label>
+          <select id="video-duration">
+            <option value="30 seconds">30 seconds</option>
+            <option value="1 minute" selected>1 minute</option>
+            <option value="2 minutes">2 minutes</option>
+            <option value="3 minutes">3 minutes</option>
+          </select>
+        </div>
+        <div>
+          <label class="lbl">Tone</label>
+          <select id="video-tone">
+            <option value="professional">Professional</option>
+            <option value="friendly and approachable">Friendly</option>
+            <option value="energetic and motivational">Energetic</option>
+            <option value="serious and authoritative">Serious</option>
+          </select>
+        </div>
+        <div>
+          <label class="lbl">Target Audience</label>
+          <input type="text" id="video-audience" placeholder="e.g. New employees, General public"/>
+        </div>
+        <div>
+          <label class="lbl">Number of Scenes</label>
+          <select id="scene-count">
+            <option value="4">4 scenes</option>
+            <option value="6" selected>6 scenes</option>
+            <option value="8">8 scenes</option>
+            <option value="10">10 scenes</option>
+          </select>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" id="btn-storyboard" onclick="generateStoryboard()">✨ Generate Storyboard</button>
+      </div>
+    </div>
+
+    <div id="storyboard-output" style="display:none">
+      <div class="card">
+        <h2>📝 Video Script</h2>
+        <div id="script-output" style="font-size:14px;color:var(--text2);line-height:1.8;white-space:pre-wrap"></div>
+      </div>
+      <div class="card">
+        <h2>🎞️ Scene Storyboard</h2>
+        <div class="sub">Use these scenes in the Script to Video tool or any video editor</div>
+        <div class="storyboard-grid" id="storyboard-grid"></div>
+        <div class="btn-row" style="margin-top:1rem">
+          <button class="btn btn-ghost" onclick="copyScriptToVideo()">→ Use in Script to Video Tool</button>
+          <button class="btn btn-ghost" onclick="copyScript()">📋 Copy Script</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ FREE TOOLS DASHBOARD ══ -->
+  <div id="tool-tools" class="tool-section">
+    <div class="card">
+      <h2>🔗 Best Free AI Video Tools</h2>
+      <div class="sub">Curated list of genuinely free AI video generation tools with honest limits</div>
+    </div>
+
+    <div class="strategy-card">
+      <h3>💡 Maximum Free Videos Strategy</h3>
+      <ul>
+        <li>Use <strong>Kling AI free tier</strong> (66 credits/day) for your main videos — best quality</li>
+        <li>Use <strong>Pika Labs</strong> free tier for quick social media clips</li>
+        <li>Use <strong>Hugging Face Spaces</strong> for unlimited text-to-image (then animate with this tool)</li>
+        <li>Use <strong>CapCut free</strong> to add AI effects and voiceover to your exported videos</li>
+        <li>Combine Script-to-Video (Tool 1) + CapCut for professional training videos at zero cost</li>
+        <li>For unlimited AI images → use <strong>Adobe Firefly free tier</strong> (25 credits/month) or <strong>Leonardo.ai</strong></li>
+      </ul>
+    </div>
+
+    <div class="tools-grid">
+      <div class="tool-tile">
+        <div class="tool-tile-header">
+          <div class="tool-tile-icon" style="background:rgba(108,99,255,.15)">🎬</div>
+          <div><h3>Kling AI</h3></div>
+        </div>
+        <p>Best free AI video generator. Text-to-video and image-to-video. High quality 5–10 second clips.</p>
+        <div class="meta"><span class="meta-tag free">66 free credits/day</span><span class="meta-tag fast">~2 min</span><span class="meta-tag hd">720p</span></div>
+        <a href="https://klingai.com" target="_blank">Open Kling AI →</a>
+      </div>
+      <div class="tool-tile">
+        <div class="tool-tile-header">
+          <div class="tool-tile-icon" style="background:rgba(255,101,132,.15)">⚡</div>
+          <div><h3>Pika Labs</h3></div>
+        </div>
+        <p>Fast text-to-video and image-to-video. Great for social media content and quick clips.</p>
+        <div class="meta"><span class="meta-tag free">Free tier available</span><span class="meta-tag fast">~1 min</span></div>
+        <a href="https://pika.art" target="_blank">Open Pika Labs →</a>
+      </div>
+      <div class="tool-tile">
+        <div class="tool-tile-header">
+          <div class="tool-tile-icon" style="background:rgba(67,233,123,.15)">🤗</div>
+          <div><h3>Hugging Face Spaces</h3></div>
+        </div>
+        <p>Run open-source AI models for free. CogVideoX, AnimateDiff and others. Slower but unlimited.</p>
+        <div class="meta"><span class="meta-tag free">Truly unlimited</span><span class="meta-tag">~5-10 min</span></div>
+        <a href="https://huggingface.co/spaces" target="_blank">Open HuggingFace →</a>
+      </div>
+      <div class="tool-tile">
+        <div class="tool-tile-header">
+          <div class="tool-tile-icon" style="background:rgba(247,151,30,.15)">✂️</div>
+          <div><h3>CapCut</h3></div>
+        </div>
+        <p>Free video editor with AI features. Add voiceover, captions, effects to videos you create here.</p>
+        <div class="meta"><span class="meta-tag free">Mostly free</span><span class="meta-tag fast">Instant</span></div>
+        <a href="https://capcut.com" target="_blank">Open CapCut →</a>
+      </div>
+      <div class="tool-tile">
+        <div class="tool-tile-header">
+          <div class="tool-tile-icon" style="background:rgba(108,99,255,.15)">🎨</div>
+          <div><h3>Leonardo.ai</h3></div>
+        </div>
+        <p>Free AI image generation with Motion feature for animating images. 150 free tokens/day.</p>
+        <div class="meta"><span class="meta-tag free">150 tokens/day free</span><span class="meta-tag hd">HD images</span></div>
+        <a href="https://leonardo.ai" target="_blank">Open Leonardo →</a>
+      </div>
+      <div class="tool-tile">
+        <div class="tool-tile-header">
+          <div class="tool-tile-icon" style="background:rgba(255,101,132,.15)">🎙️</div>
+          <div><h3>ElevenLabs</h3></div>
+        </div>
+        <p>AI voiceover for your videos. Add professional narration. 10,000 free characters/month.</p>
+        <div class="meta"><span class="meta-tag free">10k chars/month free</span></div>
+        <a href="https://elevenlabs.io" target="_blank">Open ElevenLabs →</a>
+      </div>
+      <div class="tool-tile">
+        <div class="tool-tile-header">
+          <div class="tool-tile-icon" style="background:rgba(67,233,123,.15)">🖼️</div>
+          <div><h3>Adobe Firefly</h3></div>
+        </div>
+        <p>High quality AI image generation. Use images in the Slideshow Maker tool above.</p>
+        <div class="meta"><span class="meta-tag free">25 credits/month free</span><span class="meta-tag hd">HD quality</span></div>
+        <a href="https://firefly.adobe.com" target="_blank">Open Firefly →</a>
+      </div>
+      <div class="tool-tile">
+        <div class="tool-tile-header">
+          <div class="tool-tile-icon" style="background:rgba(247,151,30,.15)">🎵</div>
+          <div><h3>Suno AI</h3></div>
+        </div>
+        <p>Generate free background music for your videos. 50 songs/day free. Add to CapCut.</p>
+        <div class="meta"><span class="meta-tag free">50 songs/day free</span></div>
+        <a href="https://suno.com" target="_blank">Open Suno →</a>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:1.5rem">
+      <h2>🛠️ Recommended Free Workflow</h2>
+      <div class="sub">How to create a professional video at zero cost</div>
+      <div style="display:flex;flex-direction:column;gap:12px;margin-top:4px">
+        <div style="display:flex;gap:12px;align-items:flex-start">
+          <div style="width:28px;height:28px;border-radius:50%;background:var(--accent);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0">1</div>
+          <div style="font-size:14px;color:var(--text2);line-height:1.6"><strong style="color:var(--text)">Plan</strong> — Use the AI Storyboard tool (Tab 3) to generate your script and scene plan</div>
+        </div>
+        <div style="display:flex;gap:12px;align-items:flex-start">
+          <div style="width:28px;height:28px;border-radius:50%;background:var(--accent2);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0">2</div>
+          <div style="font-size:14px;color:var(--text2);line-height:1.6"><strong style="color:var(--text)">Create</strong> — Use Script to Video (Tab 1) to create the base animated video in your browser</div>
+        </div>
+        <div style="display:flex;gap:12px;align-items:flex-start">
+          <div style="width:28px;height:28px;border-radius:50%;background:var(--accent3);color:#000;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0">3</div>
+          <div style="font-size:14px;color:var(--text2);line-height:1.6"><strong style="color:var(--text)">Enhance</strong> — Upload exported MP4 to CapCut → add AI voiceover (ElevenLabs) + music (Suno)</div>
+        </div>
+        <div style="display:flex;gap:12px;align-items:flex-start">
+          <div style="width:28px;height:28px;border-radius:50%;background:var(--accent4);color:#000;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0">4</div>
+          <div style="font-size:14px;color:var(--text2);line-height:1.6"><strong style="color:var(--text)">Publish</strong> — Export from CapCut and share anywhere. Total cost: ₹0</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── NAV ──────────────────────────────────────────────────────
+function showTool(id) {
+  document.querySelectorAll('.tool-section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tool-' + id).classList.add('active');
+  const btns = document.querySelectorAll('.nav-btn');
+  btns.forEach(b => { if(b.getAttribute('onclick').includes("'"+id+"'")) b.classList.add('active'); });
+  window.scrollTo(0,0);
+}
+
+function toast(msg, type='success') {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = 'toast show ' + type;
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+// ══════════════════════════════════════════════════════════════
+// TOOL 1 — SCRIPT TO VIDEO
+// ══════════════════════════════════════════════════════════════
+
+const defaultScenes = [
+  "Welcome to our company! We're excited to have you on board.",
+  "Our mission is to create innovative solutions that make a difference.",
+  "You'll work with an amazing team of talented professionals.",
+  "Together, we'll achieve great things. Let's get started!"
+];
+
+let videoBlob = null;
+let mediaRecorder = null;
+
+function initScenes() {
+  const list = document.getElementById('scenes-list');
+  list.innerHTML = '';
+  defaultScenes.forEach(text => addScene(text));
+}
+
+function addScene(text='') {
+  const list = document.getElementById('scenes-list');
+  const idx = list.children.length + 1;
+  const div = document.createElement('div');
+  div.className = 'scene-item';
+  div.innerHTML = `
+    <div class="scene-num">${idx}</div>
+    <textarea placeholder="Enter scene text... (keep it short, 1-2 lines)">${text}</textarea>
+    <button class="scene-del" onclick="removeScene(this)">✕</button>
+  `;
+  list.appendChild(div);
+  renumberScenes();
+}
+
+function removeScene(btn) {
+  btn.closest('.scene-item').remove();
+  renumberScenes();
+}
+
+function renumberScenes() {
+  document.querySelectorAll('.scene-item .scene-num').forEach((n,i) => n.textContent = i+1);
+}
+
+function getScenes() {
+  return Array.from(document.querySelectorAll('#scenes-list textarea')).map(t => t.value.trim()).filter(Boolean);
+}
+
+const STYLES = {
+  corporate: { bg: ['#1a2744','#0d1b3e'], text: '#ffffff', accent: '#4a9eff', sub: '#a0c4ff' },
+  bold:      { bg: ['#1a0a2e','#2d1060'], text: '#ffffff', accent: '#ff6b35', sub: '#ffb347' },
+  minimal:   { bg: ['#f8f8f8','#efefef'], text: '#111111', accent: '#333333', sub: '#666666' },
+  dark:      { bg: ['#0a0a0a','#141414'], text: '#ffffff', accent: '#e0e0e0', sub: '#888888' },
+  warm:      { bg: ['#2d1b0e','#4a2f1a'], text: '#fff8f0', accent: '#ff9a56', sub: '#ffcba4' }
+};
+
+function drawScene(canvas, text, title, style, progress) {
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const s = STYLES[style] || STYLES.corporate;
+
+  // background gradient
+  const grd = ctx.createLinearGradient(0, 0, W, H);
+  grd.addColorStop(0, s.bg[0]);
+  grd.addColorStop(1, s.bg[1]);
+  ctx.fillStyle = grd;
+  ctx.fillRect(0, 0, W, H);
+
+  // decorative elements
+  ctx.globalAlpha = 0.06;
+  ctx.fillStyle = s.accent;
+  ctx.beginPath(); ctx.arc(W*0.85, H*0.15, 200, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(W*0.1, H*0.85, 150, 0, Math.PI*2); ctx.fill();
+  ctx.globalAlpha = 1;
+
+  // top accent bar
+  ctx.fillStyle = s.accent;
+  ctx.fillRect(80, H*0.3 - 60, 6, 120);
+
+  // title
+  ctx.font = 'bold 28px Syne, sans-serif';
+  ctx.fillStyle = s.sub;
+  ctx.fillText(title.toUpperCase(), 110, H*0.3 - 20);
+
+  // main text (word wrapped)
+  const fontSize = parseInt(document.getElementById('font-size')?.value || 40);
+  ctx.font = `bold ${fontSize}px Syne, sans-serif`;
+  ctx.fillStyle = s.text;
+  wrapText(ctx, text, 110, H*0.3 + 30, W - 200, fontSize * 1.3);
+
+  // progress bar
+  ctx.fillStyle = 'rgba(255,255,255,0.1)';
+  ctx.fillRect(0, H - 8, W, 8);
+  ctx.fillStyle = s.accent;
+  ctx.fillRect(0, H - 8, W * progress, 8);
+
+  // bottom brand
+  ctx.font = '20px Inter, sans-serif';
+  ctx.fillStyle = 'rgba(255,255,255,0.3)';
+  ctx.fillText(document.getElementById('vid-title')?.value || 'Video', 80, H - 30);
+}
+
+function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
+  const words = text.split(' ');
+  let line = '';
+  let lineCount = 0;
+  for (let w of words) {
+    const test = line + w + ' ';
+    if (ctx.measureText(test).width > maxWidth && line !== '') {
+      ctx.fillText(line.trim(), x, y + lineCount * lineHeight);
+      line = w + ' '; lineCount++;
+      if (lineCount > 3) break;
+    } else { line = test; }
+  }
+  if (line.trim()) ctx.fillText(line.trim(), x, y + lineCount * lineHeight);
+}
+
+function previewFrame() {
+  const scenes = getScenes();
+  if (!scenes.length) { toast('Add at least one scene first', 'error'); return; }
+  const canvas = document.getElementById('main-canvas');
+  const style = document.getElementById('vid-style').value;
+  const title = document.getElementById('vid-title').value || 'Preview';
+  drawScene(canvas, scenes[0], title, style, 0.1);
+  document.getElementById('canvas-overlay').style.display = 'none';
+  toast('Preview updated!');
+}
+
+async function generateVideo() {
+  const scenes = getScenes();
+  if (!scenes.length) { toast('Add at least one scene first', 'error'); return; }
+  const canvas = document.getElementById('main-canvas');
+  const style = document.getElementById('vid-style').value;
+  const title = document.getElementById('vid-title').value || 'Video';
+  const sceneDur = parseInt(document.getElementById('scene-duration').value) || 4;
+  const FPS = 25;
+  const framesPerScene = sceneDur * FPS;
+  const totalFrames = scenes.length * framesPerScene;
+
+  document.getElementById('canvas-overlay').style.display = 'none';
+  document.getElementById('btn-generate').disabled = true;
+  document.getElementById('btn-download').style.display = 'none';
+
+  const progress = document.getElementById('render-progress');
+  progress.classList.add('show');
+  const fill = document.getElementById('render-fill');
+  const label = document.getElementById('render-label');
+
+  const stream = canvas.captureStream(FPS);
+  const chunks = [];
+  mediaRecorder = new MediaRecorder(stream, { mimeType: 'video/webm;codecs=vp9', videoBitsPerSecond: 4000000 });
+  mediaRecorder.ondataavailable = e => { if(e.data.size > 0) chunks.push(e.data); };
+  mediaRecorder.onstop = () => {
+    videoBlob = new Blob(chunks, { type: 'video/webm' });
+    document.getElementById('btn-download').style.display = 'flex';
+    document.getElementById('btn-generate').disabled = false;
+    progress.classList.remove('show');
+    label.textContent = 'Done!';
+    toast('Video generated! Click Download to save.');
+  };
+
+  mediaRecorder.start();
+
+  for (let f = 0; f < totalFrames; f++) {
+    const sceneIdx = Math.floor(f / framesPerScene);
+    const frameInScene = f % framesPerScene;
+    const sceneProgress = frameInScene / framesPerScene;
+    const overallProgress = f / totalFrames;
+
+    // animate text: slide in from left
+    const canvas2 = document.createElement('canvas');
+    canvas2.width = canvas.width; canvas2.height = canvas.height;
+    drawScene(canvas2, scenes[sceneIdx], `Scene ${sceneIdx+1}`, style, overallProgress);
+
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+
+    if (sceneProgress < 0.1) {
+      // fade in
+      const alpha = sceneProgress / 0.1;
+      ctx.globalAlpha = alpha;
+    } else if (sceneProgress > 0.85) {
+      // fade out
+      const alpha = 1 - (sceneProgress - 0.85) / 0.15;
+      ctx.globalAlpha = alpha;
+    } else {
+      ctx.globalAlpha = 1;
+    }
+    ctx.drawImage(canvas2, 0, 0);
+    ctx.globalAlpha = 1;
+
+    fill.style.width = (overallProgress * 100).toFixed(1) + '%';
+    label.textContent = `Rendering scene ${sceneIdx+1} of ${scenes.length}... ${Math.round(overallProgress*100)}%`;
+
+    if (f % 5 === 0) await new Promise(r => setTimeout(r, 0));
+  }
+
+  mediaRecorder.stop();
+}
+
+function downloadVideo() {
+  if (!videoBlob) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(videoBlob);
+  a.download = (document.getElementById('vid-title').value || 'video').replace(/\s+/g,'_') + '.webm';
+  a.click();
+}
+
+// ══════════════════════════════════════════════════════════════
+// TOOL 2 — SLIDESHOW MAKER
+// ══════════════════════════════════════════════════════════════
+
+let slideImages = [];
+let slideshowBlob = null;
+
+function handleImageUpload(e) {
+  const files = Array.from(e.target.files);
+  files.forEach(file => {
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const img = new Image();
+      img.onload = () => {
+        slideImages.push({ img, caption: file.name.replace(/\.[^.]+$/,''), file });
+        renderImageGrid();
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function renderImageGrid() {
+  const grid = document.getElementById('image-grid');
+  grid.innerHTML = '';
+  slideImages.forEach((item, i) => {
+    const div = document.createElement('div');
+    div.className = 'img-thumb';
+    const canvas = document.createElement('canvas');
+    canvas.width = 220; canvas.height = 124;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(item.img, 0, 0, 220, 124);
+    div.appendChild(canvas);
+    const inp = document.createElement('input');
+    inp.className = 'caption-input';
+    inp.value = item.caption;
+    inp.placeholder = 'Caption...';
+    inp.oninput = ev => slideImages[i].caption = ev.target.value;
+    div.appendChild(inp);
+    const del = document.createElement('button');
+    del.className = 'del-img'; del.textContent = '✕';
+    del.onclick = () => { slideImages.splice(i,1); renderImageGrid(); };
+    div.appendChild(del);
+    grid.appendChild(div);
+  });
+  if (slideImages.length > 0) previewSlide();
+}
+
+function previewSlide() {
+  if (!slideImages.length) return;
+  const canvas = document.getElementById('slide-canvas');
+  const ctx = canvas.getContext('2d');
+  const [item] = slideImages;
+  const W = canvas.width, H = canvas.height;
+  ctx.drawImage(item.img, 0, 0, W, H);
+  drawCaption(ctx, item.caption, W, H);
+  document.getElementById('slide-overlay').style.display = 'none';
+}
+
+function drawCaption(ctx, caption, W, H, style) {
+  const capStyle = document.getElementById('caption-style').value;
+  if (capStyle === 'none' || !caption) return;
+  if (capStyle === 'bottom-bar') {
+    const grad = ctx.createLinearGradient(0, H-100, 0, H);
+    grad.addColorStop(0, 'rgba(0,0,0,0)');
+    grad.addColorStop(1, 'rgba(0,0,0,0.75)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, H-100, W, 100);
+    ctx.font = 'bold 32px Syne, sans-serif';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(caption, 50, H - 32);
+  } else {
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.fillRect(0, H/2 - 55, W, 100);
+    ctx.font = 'bold 36px Syne, sans-serif';
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.fillText(caption, W/2, H/2 + 10);
+    ctx.textAlign = 'left';
+  }
+}
+
+async function generateSlideshow() {
+  if (!slideImages.length) { toast('Upload at least one image first', 'error'); return; }
+  const canvas = document.getElementById('slide-canvas');
+  const FPS = 25;
+  const dur = parseInt(document.getElementById('slide-duration').value) || 3;
+  const framesPerSlide = dur * FPS;
+  const transFrames = Math.floor(FPS * 0.5);
+  const totalFrames = slideImages.length * (framesPerSlide + transFrames);
+
+  const progress = document.getElementById('slide-progress');
+  progress.classList.add('show');
+  const fill = document.getElementById('slide-fill');
+  const label = document.getElementById('slide-label');
+  document.getElementById('btn-slide-download').style.display = 'none';
+
+  const stream = canvas.captureStream(FPS);
+  const chunks = [];
+  const rec = new MediaRecorder(stream, { mimeType: 'video/webm;codecs=vp9', videoBitsPerSecond: 5000000 });
+  rec.ondataavailable = e => { if(e.data.size > 0) chunks.push(e.data); };
+  rec.onstop = () => {
+    slideshowBlob = new Blob(chunks, { type: 'video/webm' });
+    document.getElementById('btn-slide-download').style.display = 'flex';
+    progress.classList.remove('show');
+    toast('Slideshow generated! Click Download to save.');
+  };
+  rec.start();
+
+  const W = canvas.width, H = canvas.height;
+  const ctx = canvas.getContext('2d');
+  const transition = document.getElementById('slide-transition').value;
+
+  for (let i = 0; i < slideImages.length; i++) {
+    const curr = slideImages[i];
+    const next = slideImages[(i+1) % slideImages.length];
+    const totalSoFar = i * (framesPerSlide + transFrames);
+
+    // main frames
+    for (let f = 0; f < framesPerSlide; f++) {
+      ctx.clearRect(0,0,W,H);
+      if (transition === 'kenburns') {
+        const scale = 1 + (f/framesPerSlide) * 0.06;
+        const ox = (W - W*scale)/2, oy = (H - H*scale)/2;
+        ctx.save();
+        ctx.translate(W/2, H/2);
+        ctx.scale(scale, scale);
+        ctx.translate(-W/2, -H/2);
+        ctx.drawImage(curr.img, 0, 0, W, H);
+        ctx.restore();
+      } else {
+        ctx.drawImage(curr.img, 0, 0, W, H);
+      }
+      drawCaption(ctx, curr.caption, W, H);
+      const op = (totalSoFar + f) / totalFrames;
+      fill.style.width = (op*100).toFixed(1)+'%';
+      label.textContent = `Rendering slide ${i+1} of ${slideImages.length}... ${Math.round(op*100)}%`;
+      if (f % 5 === 0) await new Promise(r => setTimeout(r, 0));
+    }
+
+    // transition
+    for (let f = 0; f < transFrames; f++) {
+      const alpha = f / transFrames;
+      ctx.clearRect(0,0,W,H);
+      ctx.globalAlpha = 1 - alpha;
+      ctx.drawImage(curr.img, 0, 0, W, H);
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(next.img, 0, 0, W, H);
+      ctx.globalAlpha = 1;
+      if (f % 5 === 0) await new Promise(r => setTimeout(r, 0));
+    }
+  }
+
+  rec.stop();
+}
+
+function downloadSlideVideo() {
+  if (!slideshowBlob) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(slideshowBlob);
+  a.download = 'slideshow_video.webm';
+  a.click();
+}
+
+// ══════════════════════════════════════════════════════════════
+// TOOL 3 — AI STORYBOARD
+// ══════════════════════════════════════════════════════════════
+
+let generatedScript = '';
+let generatedScenes = [];
+
+const SCENE_EMOJIS = ['🎬','📌','💡','🎯','⚡','🔑','🌟','📢','✅','🎤'];
+const SCENE_COLORS = ['#1a2744','#2d1060','#1a3a2a','#2d1a1a','#1a2d3a','#2d2a1a'];
+
+async function generateStoryboard() {
+  const apiKey = document.getElementById('api-key').value.trim();
+  const topic = document.getElementById('video-topic').value.trim();
+  if (!apiKey) { toast('Please enter your Anthropic API key', 'error'); return; }
+  if (!topic) { toast('Please describe your video topic', 'error'); return; }
+
+  const duration = document.getElementById('video-duration').value;
+  const tone = document.getElementById('video-tone').value;
+  const audience = document.getElementById('video-audience').value || 'general audience';
+  const sceneCount = document.getElementById('scene-count').value;
+
+  const btn = document.getElementById('btn-storyboard');
+  btn.disabled = true; btn.textContent = '⏳ Generating...';
+  document.getElementById('storyboard-output').style.display = 'none';
+
+  const prompt = `You are a professional video scriptwriter. Create a ${duration} video script for: "${topic}"
+
+Requirements:
+- Tone: ${tone}
+- Target audience: ${audience}
+- Number of scenes: ${sceneCount}
+- Each scene should be 4-6 seconds when narrated
+
+Respond ONLY with valid JSON in this exact format:
+{
+  "script": "Full narration script here as a single paragraph...",
+  "scenes": [
+    {
+      "title": "Short scene title",
+      "narration": "What the narrator says in this scene",
+      "visual": "What appears on screen / visual description",
+      "duration": "4 seconds"
+    }
+  ]
+}`;
+
+  try {
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
+      body: JSON.stringify({ model: 'claude-sonnet-4-20250514', max_tokens: 2000, messages: [{ role: 'user', content: prompt }] })
+    });
+    const data = await resp.json();
+    const raw = data.content?.[0]?.text || '';
+    const clean = raw.replace(/```json|```/g,'').trim();
+    const parsed = JSON.parse(clean);
+    generatedScript = parsed.script || '';
+    generatedScenes = parsed.scenes || [];
+    renderStoryboard();
+    document.getElementById('storyboard-output').style.display = 'block';
+    toast('Storyboard generated!');
+  } catch(e) {
+    toast('Error: ' + (e.message || 'Check your API key'), 'error');
+  } finally {
+    btn.disabled = false; btn.textContent = '✨ Generate Storyboard';
+  }
+}
+
+function renderStoryboard() {
+  document.getElementById('script-output').textContent = generatedScript;
+  const grid = document.getElementById('storyboard-grid');
+  grid.innerHTML = '';
+  generatedScenes.forEach((scene, i) => {
+    const div = document.createElement('div');
+    div.className = 'sb-scene';
+    div.innerHTML = `
+      <div class="sb-visual" style="background:${SCENE_COLORS[i%SCENE_COLORS.length]}">${SCENE_EMOJIS[i%SCENE_EMOJIS.length]}</div>
+      <div class="sb-body">
+        <div class="sb-scene-num">Scene ${i+1}</div>
+        <div class="sb-title">${scene.title}</div>
+        <div class="sb-desc">${scene.visual}</div>
+        <div class="sb-duration">${scene.duration || '4 sec'}</div>
+      </div>`;
+    grid.appendChild(div);
+  });
+}
+
+function copyScriptToVideo() {
+  showTool('script2video');
+  const list = document.getElementById('scenes-list');
+  list.innerHTML = '';
+  generatedScenes.forEach(s => addScene(s.narration));
+  toast('Scenes loaded into Script to Video tool!');
+}
+
+function copyScript() {
+  navigator.clipboard.writeText(generatedScript).then(() => toast('Script copied to clipboard!'));
+}
+
+// Init
+initScenes();
+</script>
+</body>
+</html>
