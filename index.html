@@ -691,14 +691,36 @@ function previewFrame() {
   toast('Preview updated!');
 }
 
-async function generateVideo() {
+// Detect best supported MIME type
+function getSupportedMimeType() {
+  const types = [
+    'video/webm;codecs=vp9',
+    'video/webm;codecs=vp8',
+    'video/webm',
+    'video/mp4',
+  ];
+  for (const type of types) {
+    if (MediaRecorder.isTypeSupported(type)) return type;
+  }
+  return '';
+}
+
+function generateVideo() {
   const scenes = getScenes();
   if (!scenes.length) { toast('Add at least one scene first', 'error'); return; }
+
+  const mimeType = getSupportedMimeType();
+  if (!mimeType) {
+    toast('Your browser does not support video recording. Please use Chrome or Edge.', 'error');
+    return;
+  }
+
   const canvas = document.getElementById('main-canvas');
   const style = document.getElementById('vid-style').value;
   const title = document.getElementById('vid-title').value || 'Video';
   const sceneDur = parseInt(document.getElementById('scene-duration').value) || 4;
-  const FPS = 25;
+  const FPS = 30;
+  const msPerFrame = 1000 / FPS;
   const framesPerScene = sceneDur * FPS;
   const totalFrames = scenes.length * framesPerScene;
 
@@ -706,68 +728,106 @@ async function generateVideo() {
   document.getElementById('btn-generate').disabled = true;
   document.getElementById('btn-download').style.display = 'none';
 
-  const progress = document.getElementById('render-progress');
-  progress.classList.add('show');
+  const progressWrap = document.getElementById('render-progress');
+  progressWrap.classList.add('show');
   const fill = document.getElementById('render-fill');
   const label = document.getElementById('render-label');
 
-  const stream = canvas.captureStream(FPS);
+  // Pre-render all scene canvases for speed
+  label.textContent = 'Preparing scenes...';
+  const offscreens = scenes.map((text, si) => {
+    const oc = document.createElement('canvas');
+    oc.width = canvas.width; oc.height = canvas.height;
+    drawScene(oc, text, title, style, (si + 0.5) / scenes.length);
+    return oc;
+  });
+
   const chunks = [];
-  mediaRecorder = new MediaRecorder(stream, { mimeType: 'video/webm;codecs=vp9', videoBitsPerSecond: 4000000 });
-  mediaRecorder.ondataavailable = e => { if(e.data.size > 0) chunks.push(e.data); };
-  mediaRecorder.onstop = () => {
-    videoBlob = new Blob(chunks, { type: 'video/webm' });
-    document.getElementById('btn-download').style.display = 'flex';
+  let rec;
+  try {
+    const stream = canvas.captureStream(FPS);
+    rec = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 3500000 });
+  } catch(e) {
+    toast('Failed to start recorder: ' + e.message, 'error');
     document.getElementById('btn-generate').disabled = false;
-    progress.classList.remove('show');
-    label.textContent = 'Done!';
-    toast('Video generated! Click Download to save.');
-  };
-
-  mediaRecorder.start();
-
-  for (let f = 0; f < totalFrames; f++) {
-    const sceneIdx = Math.floor(f / framesPerScene);
-    const frameInScene = f % framesPerScene;
-    const sceneProgress = frameInScene / framesPerScene;
-    const overallProgress = f / totalFrames;
-
-    // animate text: slide in from left
-    const canvas2 = document.createElement('canvas');
-    canvas2.width = canvas.width; canvas2.height = canvas.height;
-    drawScene(canvas2, scenes[sceneIdx], `Scene ${sceneIdx+1}`, style, overallProgress);
-
-    const ctx = canvas.getContext('2d');
-    ctx.clearRect(0,0,canvas.width,canvas.height);
-
-    if (sceneProgress < 0.1) {
-      // fade in
-      const alpha = sceneProgress / 0.1;
-      ctx.globalAlpha = alpha;
-    } else if (sceneProgress > 0.85) {
-      // fade out
-      const alpha = 1 - (sceneProgress - 0.85) / 0.15;
-      ctx.globalAlpha = alpha;
-    } else {
-      ctx.globalAlpha = 1;
-    }
-    ctx.drawImage(canvas2, 0, 0);
-    ctx.globalAlpha = 1;
-
-    fill.style.width = (overallProgress * 100).toFixed(1) + '%';
-    label.textContent = `Rendering scene ${sceneIdx+1} of ${scenes.length}... ${Math.round(overallProgress*100)}%`;
-
-    if (f % 5 === 0) await new Promise(r => setTimeout(r, 0));
+    progressWrap.classList.remove('show');
+    return;
   }
 
-  mediaRecorder.stop();
+  rec.ondataavailable = e => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+  rec.onerror = e => {
+    toast('Recorder error: ' + e.error, 'error');
+    document.getElementById('btn-generate').disabled = false;
+    progressWrap.classList.remove('show');
+  };
+  rec.onstop = () => {
+    videoBlob = new Blob(chunks, { type: mimeType.split(';')[0] });
+    document.getElementById('btn-download').style.display = 'flex';
+    document.getElementById('btn-generate').disabled = false;
+    progressWrap.classList.remove('show');
+    toast('✅ Video ready! Click Download to save.');
+  };
+
+  // Use real-time animation loop so captureStream gets actual frames
+  let frame = 0;
+  let lastTime = null;
+  const ctx = canvas.getContext('2d');
+
+  rec.start(200); // collect data every 200ms
+
+  function renderLoop(ts) {
+    if (!lastTime) lastTime = ts;
+    const elapsed = ts - lastTime;
+
+    if (elapsed >= msPerFrame) {
+      lastTime = ts;
+
+      if (frame >= totalFrames) {
+        rec.stop();
+        return;
+      }
+
+      const sceneIdx = Math.floor(frame / framesPerScene);
+      const frameInScene = frame % framesPerScene;
+      const sceneProgress = frameInScene / framesPerScene;
+      const overallProgress = frame / totalFrames;
+
+      // Draw current scene with fade in/out
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      let alpha = 1;
+      if (sceneProgress < 0.12) alpha = sceneProgress / 0.12;
+      else if (sceneProgress > 0.88) alpha = (1 - sceneProgress) / 0.12;
+
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(offscreens[sceneIdx], 0, 0);
+      ctx.globalAlpha = 1;
+
+      // Animated progress bar on top
+      const s = STYLES[style] || STYLES.corporate;
+      ctx.fillStyle = 'rgba(0,0,0,0.25)';
+      ctx.fillRect(0, canvas.height - 8, canvas.width, 8);
+      ctx.fillStyle = s.accent;
+      ctx.fillRect(0, canvas.height - 8, canvas.width * overallProgress, 8);
+
+      fill.style.width = Math.round(overallProgress * 100) + '%';
+      label.textContent = `Rendering scene ${sceneIdx + 1} of ${scenes.length}… ${Math.round(overallProgress * 100)}%`;
+
+      frame++;
+    }
+
+    requestAnimationFrame(renderLoop);
+  }
+
+  requestAnimationFrame(renderLoop);
 }
 
 function downloadVideo() {
   if (!videoBlob) return;
+  const ext = videoBlob.type.includes('mp4') ? 'mp4' : 'webm';
   const a = document.createElement('a');
   a.href = URL.createObjectURL(videoBlob);
-  a.download = (document.getElementById('vid-title').value || 'video').replace(/\s+/g,'_') + '.webm';
+  a.download = (document.getElementById('vid-title').value || 'video').replace(/\s+/g, '_') + '.' + ext;
   a.click();
 }
 
@@ -854,85 +914,113 @@ function drawCaption(ctx, caption, W, H, style) {
   }
 }
 
-async function generateSlideshow() {
+function generateSlideshow() {
   if (!slideImages.length) { toast('Upload at least one image first', 'error'); return; }
+
+  const mimeType = getSupportedMimeType();
+  if (!mimeType) {
+    toast('Your browser does not support video recording. Please use Chrome or Edge.', 'error');
+    return;
+  }
+
   const canvas = document.getElementById('slide-canvas');
-  const FPS = 25;
+  const FPS = 30;
+  const msPerFrame = 1000 / FPS;
   const dur = parseInt(document.getElementById('slide-duration').value) || 3;
   const framesPerSlide = dur * FPS;
-  const transFrames = Math.floor(FPS * 0.5);
+  const transFrames = Math.floor(FPS * 0.4);
   const totalFrames = slideImages.length * (framesPerSlide + transFrames);
 
-  const progress = document.getElementById('slide-progress');
-  progress.classList.add('show');
+  const progressWrap = document.getElementById('slide-progress');
+  progressWrap.classList.add('show');
   const fill = document.getElementById('slide-fill');
   const label = document.getElementById('slide-label');
   document.getElementById('btn-slide-download').style.display = 'none';
-
-  const stream = canvas.captureStream(FPS);
-  const chunks = [];
-  const rec = new MediaRecorder(stream, { mimeType: 'video/webm;codecs=vp9', videoBitsPerSecond: 5000000 });
-  rec.ondataavailable = e => { if(e.data.size > 0) chunks.push(e.data); };
-  rec.onstop = () => {
-    slideshowBlob = new Blob(chunks, { type: 'video/webm' });
-    document.getElementById('btn-slide-download').style.display = 'flex';
-    progress.classList.remove('show');
-    toast('Slideshow generated! Click Download to save.');
-  };
-  rec.start();
 
   const W = canvas.width, H = canvas.height;
   const ctx = canvas.getContext('2d');
   const transition = document.getElementById('slide-transition').value;
 
-  for (let i = 0; i < slideImages.length; i++) {
-    const curr = slideImages[i];
-    const next = slideImages[(i+1) % slideImages.length];
-    const totalSoFar = i * (framesPerSlide + transFrames);
+  const chunks = [];
+  let rec;
+  try {
+    const stream = canvas.captureStream(FPS);
+    rec = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 4000000 });
+  } catch(e) {
+    toast('Failed to start recorder: ' + e.message, 'error');
+    progressWrap.classList.remove('show');
+    return;
+  }
 
-    // main frames
-    for (let f = 0; f < framesPerSlide; f++) {
-      ctx.clearRect(0,0,W,H);
+  rec.ondataavailable = e => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+  rec.onstop = () => {
+    slideshowBlob = new Blob(chunks, { type: mimeType.split(';')[0] });
+    document.getElementById('btn-slide-download').style.display = 'flex';
+    progressWrap.classList.remove('show');
+    toast('✅ Slideshow ready! Click Download to save.');
+  };
+
+  let frame = 0;
+  let lastTime = null;
+  rec.start(200);
+
+  function renderLoop(ts) {
+    if (!lastTime) lastTime = ts;
+    if (ts - lastTime < msPerFrame) { requestAnimationFrame(renderLoop); return; }
+    lastTime = ts;
+
+    if (frame >= totalFrames) { rec.stop(); return; }
+
+    const totalPerSlide = framesPerSlide + transFrames;
+    const slideIdx = Math.floor(frame / totalPerSlide);
+    const frameInSlide = frame % totalPerSlide;
+    const safeSlideIdx = Math.min(slideIdx, slideImages.length - 1);
+    const curr = slideImages[safeSlideIdx];
+    const next = slideImages[(safeSlideIdx + 1) % slideImages.length];
+    const overallProgress = frame / totalFrames;
+
+    ctx.clearRect(0, 0, W, H);
+
+    if (frameInSlide < framesPerSlide) {
+      // Main slide display
+      const t = frameInSlide / framesPerSlide;
       if (transition === 'kenburns') {
-        const scale = 1 + (f/framesPerSlide) * 0.06;
-        const ox = (W - W*scale)/2, oy = (H - H*scale)/2;
+        const scale = 1 + t * 0.07;
         ctx.save();
-        ctx.translate(W/2, H/2);
+        ctx.translate(W / 2, H / 2);
         ctx.scale(scale, scale);
-        ctx.translate(-W/2, -H/2);
+        ctx.translate(-W / 2, -H / 2);
         ctx.drawImage(curr.img, 0, 0, W, H);
         ctx.restore();
       } else {
         ctx.drawImage(curr.img, 0, 0, W, H);
       }
       drawCaption(ctx, curr.caption, W, H);
-      const op = (totalSoFar + f) / totalFrames;
-      fill.style.width = (op*100).toFixed(1)+'%';
-      label.textContent = `Rendering slide ${i+1} of ${slideImages.length}... ${Math.round(op*100)}%`;
-      if (f % 5 === 0) await new Promise(r => setTimeout(r, 0));
-    }
-
-    // transition
-    for (let f = 0; f < transFrames; f++) {
-      const alpha = f / transFrames;
-      ctx.clearRect(0,0,W,H);
-      ctx.globalAlpha = 1 - alpha;
+    } else {
+      // Transition frames
+      const t = (frameInSlide - framesPerSlide) / transFrames;
       ctx.drawImage(curr.img, 0, 0, W, H);
-      ctx.globalAlpha = alpha;
+      ctx.globalAlpha = t;
       ctx.drawImage(next.img, 0, 0, W, H);
       ctx.globalAlpha = 1;
-      if (f % 5 === 0) await new Promise(r => setTimeout(r, 0));
     }
+
+    fill.style.width = Math.round(overallProgress * 100) + '%';
+    label.textContent = `Rendering slide ${safeSlideIdx + 1} of ${slideImages.length}… ${Math.round(overallProgress * 100)}%`;
+
+    frame++;
+    requestAnimationFrame(renderLoop);
   }
 
-  rec.stop();
+  requestAnimationFrame(renderLoop);
 }
 
 function downloadSlideVideo() {
   if (!slideshowBlob) return;
+  const ext = slideshowBlob.type.includes('mp4') ? 'mp4' : 'webm';
   const a = document.createElement('a');
   a.href = URL.createObjectURL(slideshowBlob);
-  a.download = 'slideshow_video.webm';
+  a.download = 'slideshow_video.' + ext;
   a.click();
 }
 
